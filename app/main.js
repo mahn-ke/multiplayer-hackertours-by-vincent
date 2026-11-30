@@ -9,7 +9,10 @@ import { openapi } from './openapi.js';
 // addresses their race socket can be reached at, and learn the others', so that a lobby's HELLO reaches them where broadcast does not
 // (an event's VLANs). It never relays a packet. The list lives in memory only, forgets a device after `ttlMs`, and no address is logged.
 
-const roomPattern = /^[a-z0-9_-]{1,40}\/[a-z0-9_-]{1,40}$/;
+// A room is the shop scope of SCOPE.md in hackertours-apps (`host[:port][/prefix]/organizer/event`), or the `organizer/event` of released
+// apps. Both are kept as they are, so a scope and a legacy room never share a list.
+const roomPattern = /^(?:[a-z0-9_-]{1,40}\/[a-z0-9_-]{1,40}|[a-z0-9.-]+(?::[0-9]{1,5})?(?:\/[a-z0-9._~-]+)*\/[a-z0-9._-]+\/[a-z0-9._-]+)$/;
+const validRoom = room => typeof room === 'string' && room.length <= 200 && roomPattern.test(room);
 const idPattern = /^[0-9a-f]{8}$/;
 const states = new Set(['idle', 'lobby', 'racing']);
 const fields = new Set(['room', 'id', 'port', 'addresses', 'state']);
@@ -92,7 +95,7 @@ export function createApp({
 
             if (req.method === 'GET') {
                 const room = url.searchParams.get('room') || '';
-                if (!roomPattern.test(room)) return send(res, 400, { error: 'Invalid room' });
+                if (!validRoom(room)) return send(res, 400, { error: 'Invalid room' });
                 return send(res, 200, { you: observed(req), peers: list(room, url.searchParams.get('id') || '') });
             }
 
@@ -112,7 +115,7 @@ export function createApp({
                 body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
             } catch { return send(res, 400, { error: 'Invalid JSON' }); }
             if (!body || Array.isArray(body) || typeof body !== 'object' || !Object.keys(body).every(key => fields.has(key)) ||
-                typeof body.room !== 'string' || !roomPattern.test(body.room) ||
+                !validRoom(body.room) ||
                 typeof body.id !== 'string' || !idPattern.test(body.id) ||
                 !Number.isInteger(body.port) || body.port < 1 || body.port > 65535 ||
                 !Array.isArray(body.addresses) || body.addresses.length > 4 || !body.addresses.every(a => typeof a === 'string' && isIPv4(a)) ||

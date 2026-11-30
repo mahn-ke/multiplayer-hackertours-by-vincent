@@ -1,7 +1,11 @@
 const announcement = {
     type: 'object', additionalProperties: false, required: ['room', 'id', 'port', 'addresses', 'state'],
     properties: {
-        room: { type: 'string', pattern: '^[a-z0-9_-]{1,40}/[a-z0-9_-]{1,40}$', description: 'The shop\'s organizer and event slug.' },
+        room: {
+            type: 'string', maxLength: 200,
+            pattern: '^(?:[a-z0-9_-]{1,40}/[a-z0-9_-]{1,40}|[a-z0-9.-]+(?::[0-9]{1,5})?(?:/[a-z0-9._~-]+)*/[a-z0-9._-]+/[a-z0-9._-]+)$',
+            description: 'The shop scope `host[:port][/prefix]/organizer/event` (e.g. `tickets.hamburg.ccc.de/hackertours/40c3ht`), or the legacy `organizer/event` of released apps. Each string is its own room.',
+        },
         id: { type: 'string', pattern: '^[0-9a-f]{8}$', description: 'The race session\'s sender id (u32) in lowercase hex.' },
         port: { type: 'integer', minimum: 1, maximum: 65535, description: 'The UDP port the race socket is bound to (47610-47613).' },
         addresses: { type: 'array', maxItems: 4, items: { type: 'string', format: 'ipv4' }, description: 'The device\'s own IPv4 addresses.' },

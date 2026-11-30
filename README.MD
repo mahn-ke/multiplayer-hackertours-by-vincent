@@ -17,17 +17,17 @@ platform of an announcement is the token's `azp`. The machine-readable API is at
 | --- | --- | --- | --- |
 | GET | `/healthz` | None | `{"status":"ok"}` |
 | POST | `/api/peers` | Bearer access token | announces the caller; the room's other devices |
-| GET | `/api/peers?room=org/event[&id=ID]` | Bearer access token | the room's devices (without `id`) |
+| GET | `/api/peers?room=ROOM[&id=ID]` | Bearer access token | the room's devices (without `id`) |
 
 POST takes `Content-Type: application/json`, at most 2048 bytes, with these fields only:
 
 ```json
-{"room":"hackertours/40c3","id":"11223344","port":47611,"addresses":["10.0.0.5"],"state":"lobby"}
+{"room":"tickets.hamburg.ccc.de/hackertours/40c3","id":"11223344","port":47611,"addresses":["10.0.0.5"],"state":"lobby"}
 ```
 
 | Field | Validation |
 | --- | --- |
-| room | the shop's organizer and event slug, `^[a-z0-9_-]{1,40}/[a-z0-9_-]{1,40}$` |
+| room | the shop scope `host[:port][/prefix]/organizer/event`, lowercase, at most 200 bytes: `^[a-z0-9.-]+(:[0-9]{1,5})?(/[a-z0-9._~-]+)*/[a-z0-9._-]+/[a-z0-9._-]+$`; or, from released apps, the legacy `organizer/event`: `^[a-z0-9_-]{1,40}/[a-z0-9_-]{1,40}$` |
 | id | the race session's sender id, 8 lowercase hex digits |
 | port | the UDP port of the race socket, 1–65535 (47610–47613 in practice) |
 | addresses | the device's own IPv4 addresses, at most 4 |
@@ -36,6 +36,11 @@ POST takes `Content-Type: application/json`, at most 2048 bytes, with these fiel
 Both answers are `{"you":"151.217.1.2","peers":[{"id":"55667788","platform":"switch","addresses":["151.217.3.4:47610","10.0.0.9:47610"],"state":"lobby"}]}`:
 `you` is the address the server sees the caller at, and each peer's addresses start with the one the server saw it from. A device
 announces at start-up, every 20 seconds and when its state changes.
+
+Each room string is its own list: devices of two shops (e.g. `tickets.hamburg.ccc.de/hackertours/40c3` and
+`127.0.0.1:8345/hackertours/40c3`), of two events, or of a scope and the legacy `hackertours/40c3` never see each other. The scope is the
+app's pretix `base_url` without scheme, user info, query, fragment, default port and trailing slash, then `/organizer/event`
+(`SCOPE.md` in hackertours-apps).
 
 Errors are JSON `{"error":"description"}`: 400 for invalid input, 401 for absent, invalid or expired tokens, 403 for a token of another
 client, 404 for unknown routes, 429 for the per-client quota (1200 requests per minute) or a full room (64 devices).

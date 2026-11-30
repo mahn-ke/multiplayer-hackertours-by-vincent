@@ -47,6 +47,30 @@ test('devices of a room see each other, by the token\'s platform, with the addre
     assert.deepEqual(elsewhere.peers, []);
 });
 
+test('a shop scope is a room of its own, apart from the legacy room of the same event and from other shops', async t => {
+    const { base, announce } = await fixture(t);
+    const live = 'tickets.hamburg.ccc.de/hackertours/40c3';
+    const local = '127.0.0.1:8345/hackertours/40c3';
+    const prefixed = 'pretix.example:8443/shop/hackertours/40c3';
+    await announce(device('11223344'));  // released app: legacy room
+    assert.deepEqual((await (await announce({ ...device('22334455'), room: live })).json()).peers, []);
+    assert.deepEqual((await (await announce({ ...device('33445566'), room: local })).json()).peers, []);
+    assert.deepEqual((await (await announce({ ...device('44556677'), room: prefixed })).json()).peers, []);
+    const second = await (await announce({ ...device('55667788'), room: live }, 'console-switch')).json();
+    assert.deepEqual(second.peers.map(p => p.id), ['22334455']);
+    const listed = await fetch(`${base}/api/peers?room=${encodeURIComponent(local)}`, { headers: { Authorization: `Bearer ${await token()}` } });
+    assert.equal(listed.status, 200);
+    assert.deepEqual((await listed.json()).peers.map(p => p.id), ['33445566']);
+    assert.deepEqual((await (await announce(device('66778899'))).json()).peers.map(p => p.id), ['11223344']);
+    const tooLong = `${'a'.repeat(190)}.example/hackertours/40c3`;
+    for (const bad of ['Tickets.example/hackertours/40c3', 'https://tickets.example/hackertours/40c3', 'tickets.example/hackertours/40c3/',
+        'tickets.example:123456/hackertours/40c3', 'tickets.example/hacker tours/40c3', 'tickets.example?x=1/hackertours/40c3', tooLong]) {
+        assert.equal((await announce({ ...device('11223344'), room: bad })).status, 400, bad);
+        const get = await fetch(`${base}/api/peers?room=${encodeURIComponent(bad)}`, { headers: { Authorization: `Bearer ${await token()}` } });
+        assert.equal(get.status, 400, bad);
+    }
+});
+
 test('a device that stops announcing is forgotten after a minute', async t => {
     const { announce, advance } = await fixture(t);
     await announce(device('11223344'));
